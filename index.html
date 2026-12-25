@@ -143,6 +143,10 @@ th{font-size:13px;font-weight:400;color:var(--ink2);text-align:left;padding:0 18
 .im{position:relative;box-shadow:0 2px 6px rgba(0,0,0,.1),0 18px 44px rgba(0,0,0,.16);background:var(--paper)}
 .im img{width:100%}.im i{position:absolute;background:var(--mark);mix-blend-mode:multiply;border-radius:4px}
 .vl.big .fg{width:var(--bw);max-width:none;margin-left:auto;margin-right:auto}
+.im.wait{min-height:120px}.im.wait i,.im.bad i,.im.bad img{visibility:hidden}
+.im.wait::after{content:"";position:absolute;left:calc(50% - 14px);top:min(calc(50% - 14px),180px);width:28px;height:28px;border-radius:50%;border:3px solid rgba(0,0,0,.12);border-top-color:rgba(0,0,0,.5);animation:turn .9s linear infinite,late .2s .25s both}
+.im.bad::after{content:"Снимок не загрузился. Проверьте связь и откройте документ ещё раз.";position:absolute;left:50%;top:min(50%,220px);transform:translate(-50%,-50%);width:min(300px,82%);text-align:center;font-size:15px;font-weight:500;line-height:1.4;color:#5b5548}
+@keyframes turn{to{transform:rotate(360deg)}}@keyframes late{from{opacity:0}to{opacity:1}}
 .im{cursor:zoom-in;touch-action:manipulation}.vl.big .im{cursor:zoom-out}
 .vl.txt{padding:74px 40px 90px;display:block}
 .pg{max-width:720px;margin:0 auto;background:var(--card);border-radius:6px;padding:48px 56px;box-shadow:0 2px 6px rgba(0,0,0,.08),0 18px 44px rgba(0,0,0,.1);font-family:ui-serif,"New York",Georgia,"Times New Roman",serif;font-size:17px;line-height:1.6}
@@ -287,12 +291,17 @@ function show(k){
   const tall=!d.cap&&d.img&&d.img.some(i=>i[2]/i[1]>1.6);
   L.innerHTML=pic?d.img.map(([f,w,h],i)=>`<figure class="fg" style="--mw:${Math.min(980,Math.round(w*(tall||h/w>1.6?.62:.9)))}px;--bw:${Math.max(1100,Math.round(w*1.25))}px"><div class="im"><img src="${img(f)}" width="${w}" height="${h}" alt="${esc(d.title)}">${d.box.filter(b=>b[0]===i).map(b=>`<i style="left:${b[1]*100-.6}%;top:${b[2]*100-.4}%;width:${(b[3]-b[1])*100+1.2}%;height:${(b[4]-b[2])*100+.8}%"></i>`).join('')}</div>${d.cap&&d.cap[i]?`<figcaption>${esc(d.cap[i])}</figcaption>`:''}</figure>`).join(''):`<div class="pg${d.type==='family'?'':' sm'}">${d.ru}</div>`;
   const u=d.url?`<a class="go" href="${esc(d.url)}" target="_blank" rel="noopener">${d.type==='index'?'Открыть снимок':d.type==='web'?'Открыть источник':d.type==='family'?'Дело в архиве':/genealodzy/.test(d.url)?'Открыть книгу':/журнал/.test(d.pub)?'Открыть журнал':/^«/.test(d.pub)?'Открыть газету':'Открыть книгу'}</a>`:'';
+  $$('.im',L).forEach(w=>{const g=$('img',w);if(g.complete&&g.naturalWidth)return;w.classList.add('wait');g.onload=()=>w.classList.remove('wait');g.onerror=()=>{w.classList.remove('wait');w.classList.add('bad')}});
   $('.vr',view).innerHTML=`<p class="dt">${esc(d.date)}</p><h2 id="dname">${esc(d.title)}</h2><p class="pb">${esc(d.pub)}</p>${u}${pic?`<div class="seg" role="group" aria-label="Текст документа"><button type="button" data-t="ru" aria-pressed="true">${d.pl?'Перевод':'Современный текст'}</button><button type="button" data-t="o" aria-pressed="false">${d.pl?'По-польски':'Как в документе'}</button></div><div class="body" data-b="ru">${d.ru}</div><div class="body txt-o" data-b="o" hidden>${d.orig}</div>`:''}${d.note?`<p class="nt">${esc(d.note)}</p>`:''}<div class="who"><span>В чьей карточке стоит</span><div>${WHO[k].map(i=>`<a class="chip" href="#${i}">${esc(P[i].short)}</a>`).join('')}</div></div>`;
   $('.vn span',view).textContent=`${n+1} из ${list.length}`;$('.vn',view).hidden=list.length<2;$('.vz',view).hidden=!pic;$('.vz button',view).textContent='Крупнее';
   if(!view.open)view.showModal();
+  got.add(k);{const g=$('.im img',L),f=()=>pre(list[(n+1)%list.length]);g&&!g.complete?g.addEventListener('load',f,{once:true}):f()}
   $('.v',view).scrollTop=0;$('.vr',view).scrollTop=0;L.scrollTop=0;L.scrollLeft=0;
   if(pic&&d.box[0]){const im=$('.im i',view);im&&requestAnimationFrame(()=>{const a=im.getBoundingClientRect(),b=L.getBoundingClientRect();if(wide()&&a.top>b.bottom-120)L.scrollTop+=a.top-b.top-b.height/2})}
 }
+/* снимок начинает грузиться, как только навели мышь или коснулись ссылки, а соседний сразу после открытого */
+const got=new Set(),pre=k=>{if(DATA.one||!D[k]||got.has(k)||D[k].type!=='scan')return;got.add(k);D[k].img.forEach(([f])=>{new Image().src=img(f)})};
+for(const t of ['pointerover','touchstart','focusin'])document.addEventListener(t,e=>{const a=e.target.closest&&e.target.closest('a[href^="#doc-"]');a&&pre(a.getAttribute('href').slice(5))},{passive:true});
 $('.vr',view).addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;$$('[data-t]',view).forEach(x=>x.setAttribute('aria-pressed',x===b));$$('[data-b]',view).forEach(x=>x.hidden=x.dataset.b!==b.dataset.t)});
 const step=s=>swap('#doc-'+list[(list.indexOf(doc)+s+list.length)%list.length]);
 $('[data-go="-1"]',view).onclick=()=>step(-1);$('[data-go="1"]',view).onclick=()=>step(1);
